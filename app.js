@@ -1,0 +1,84 @@
+const path = require('path');
+const express = require('express');
+const dotenv = require('dotenv');
+const cors = require('cors');
+const morgan = require('morgan');
+
+// Load .env when running locally; Netlify injects env vars in production.
+dotenv.config();
+
+const connectDB = require('./config/db');
+const taskRoutes = require('./routes/taskRoutes');
+const { notFound, errorHandler } = require('./middleware/errorMiddleware');
+
+/**
+ * Creates the Express app (no listen). Used by:
+ * - server.js for local npm start
+ * - netlify/functions/api.js for serverless deployments
+ */
+const createApp = () => {
+  const app = express();
+
+  app.use(cors());
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: false }));
+
+  if (process.env.NODE_ENV !== 'test') {
+    app.use(morgan('dev'));
+  }
+
+  // Ensure MongoDB is connected for every API request in serverless env.
+  // On local server this is already connected at startup; helper reuses it.
+  app.use(async (req, res, next) => {
+    try {
+      await connectDB();
+      next();
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Static assets (CSS/JS). index:false keeps "/" as JSON API status locally.
+  app.use(express.static(path.join(__dirname, 'public'), { index: false }));
+
+  // Root JSON server status endpoint (preserved)
+  app.get('/', (req, res) => {
+    res.status(200).json({
+      success: true,
+      message: 'Task Management System API is running',
+      name: 'Task Management System',
+      version: '1.0.0',
+      endpoints: {
+        dashboard: '/dashboard',
+        health: '/api/health',
+        tasks: '/api/tasks',
+        stats: '/api/tasks/stats',
+      },
+    });
+  });
+
+  app.get('/api/health', (req, res) => {
+    const mongoose = require('mongoose');
+    const states = ['disconnected', 'connected', 'connecting', 'disconnecting'];
+    res.status(200).json({
+      success: true,
+      status: 'ok',
+      uptime: process.uptime(),
+      database: states[mongoose.connection.readyState] || 'unknown',
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.use('/api/tasks', taskRoutes);
+
+  app.get('/dashboard', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  });
+
+  app.use(notFound);
+  app.use(errorHandler);
+
+  return app;
+};
+
+module.exports = createApp;

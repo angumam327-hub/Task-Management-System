@@ -1,0 +1,422 @@
+{
+  "info": {
+    "_postman_id": "c7f7b0c9-6f2d-4f2e-9f4d-1a2b3c4d5e6f",
+    "name": "Task Management System API",
+    "description": "Postman collection for the SheBuilds Milestone Project 3 - Task Management System (Node.js + Express + MongoDB).\n\nSet the `baseUrl` variable to your running server (default: http://localhost:5000). After creating a task, copy its `_id` into the `taskId` variable to test get/update/delete endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "taskId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Server & Health",
+      "item": [
+        {
+          "name": "GET / - Server status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": ["{{baseUrl}}"],
+              "path": [""]
+            },
+            "description": "Returns JSON server status and available endpoints."
+          }
+        },
+        {
+          "name": "GET /api/health - Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            },
+            "description": "Returns API health and MongoDB connection state."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tasks",
+      "item": [
+        {
+          "name": "POST /api/tasks - Create task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data._id) {",
+                  "  pm.collectionVariables.set('taskId', json.data._id);",
+                  "  pm.test('Saved taskId to collection variable', function () {",
+                  "    pm.expect(pm.collectionVariables.get('taskId')).to.eql(json.data._id);",
+                  "  });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Complete SheBuilds Milestone 3\",\n  \"description\": \"Build the Task Management System with Express, MongoDB, and a dashboard UI.\",\n  \"status\": \"Pending\",\n  \"priority\": \"High\",\n  \"dueDate\": \"2026-04-20\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"]
+            },
+            "description": "Creates a new task. Required: title. Optional: description, status, priority, dueDate."
+          }
+        },
+        {
+          "name": "GET /api/tasks - Get all tasks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"]
+            },
+            "description": "Retrieves all tasks (default sort: latest)."
+          }
+        },
+        {
+          "name": "GET /api/tasks/:id - Get task by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "{{taskId}}"]
+            },
+            "description": "Retrieves a single task by its MongoDB ObjectId. Set `taskId` first."
+          }
+        },
+        {
+          "name": "PATCH /api/tasks/:id - Update task",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Complete SheBuilds Milestone 3 (updated)\",\n  \"status\": \"In Progress\",\n  \"priority\": \"High\",\n  \"description\": \"Updated: building API, dashboard, and tests.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "{{taskId}}"]
+            },
+            "description": "Partially updates a task. Only provided fields are changed."
+          }
+        },
+        {
+          "name": "DELETE /api/tasks/:id - Delete task",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "{{taskId}}"]
+            },
+            "description": "Deletes a task by ID."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Filters, Search & Sort",
+      "item": [
+        {
+          "name": "GET /api/tasks?status=Pending - Filter by status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?status=Pending",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"],
+              "query": [
+                { "key": "status", "value": "Pending" }
+              ]
+            },
+            "description": "Returns tasks with status Pending."
+          }
+        },
+        {
+          "name": "GET /api/tasks?priority=High - Filter by priority",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?priority=High",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"],
+              "query": [
+                { "key": "priority", "value": "High" }
+              ]
+            },
+            "description": "Returns tasks with High priority."
+          }
+        },
+        {
+          "name": "GET /api/tasks?search=assignment - Search by title",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?search=assignment",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"],
+              "query": [
+                { "key": "search", "value": "assignment" }
+              ]
+            },
+            "description": "Case-insensitive title search."
+          }
+        },
+        {
+          "name": "GET /api/tasks?sort=latest - Sort by newest",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?sort=latest",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"],
+              "query": [
+                { "key": "sort", "value": "latest" }
+              ]
+            },
+            "description": "Sorts tasks by creation date (newest first)."
+          }
+        },
+        {
+          "name": "GET /api/tasks?sort=dueDate_asc - Sort by due date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?sort=dueDate_asc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"],
+              "query": [
+                { "key": "sort", "value": "dueDate_asc" }
+              ]
+            },
+            "description": "Sorts tasks by due date (soonest first)."
+          }
+        },
+        {
+          "name": "GET /api/tasks - Combined filters + sort",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks?status=Pending&priority=High&sort=dueDate_asc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"],
+              "query": [
+                { "key": "status", "value": "Pending" },
+                { "key": "priority", "value": "High" },
+                { "key": "sort", "value": "dueDate_asc" }
+              ]
+            },
+            "description": "Example of combined status + priority filter with due date sorting."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stats",
+      "item": [
+        {
+          "name": "GET /api/tasks/stats - Task summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/stats",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "stats"]
+            },
+            "description": "Returns total, pending, inProgress, and completed counts."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Validation & Error Cases",
+      "item": [
+        {
+          "name": "POST /api/tasks - Empty title (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"   \",\n  \"description\": \"This should fail validation\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"]
+            },
+            "description": "Should return 400 because title is empty."
+          }
+        },
+        {
+          "name": "POST /api/tasks - Invalid status (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Bad status task\",\n  \"status\": \"Done\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"]
+            },
+            "description": "Should return 400 because status is invalid."
+          }
+        },
+        {
+          "name": "POST /api/tasks - Invalid priority (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Bad priority task\",\n  \"priority\": \"Urgent\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"]
+            },
+            "description": "Should return 400 because priority is invalid."
+          }
+        },
+        {
+          "name": "POST /api/tasks - Invalid dueDate (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Bad date task\",\n  \"dueDate\": \"not-a-date\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks"]
+            },
+            "description": "Should return 400 because dueDate is invalid."
+          }
+        },
+        {
+          "name": "GET /api/tasks/:id - Invalid ID (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/123",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "123"]
+            },
+            "description": "Should return 400 because the ID is not a valid MongoDB ObjectId."
+          }
+        },
+        {
+          "name": "GET /api/tasks/:id - Not found (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/aaaaaaaaaaaaaaaaaaaaaaaa",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "aaaaaaaaaaaaaaaaaaaaaaaa"]
+            },
+            "description": "Should return 404 because no task exists with this ID."
+          }
+        },
+        {
+          "name": "PATCH /api/tasks/:id - Invalid ID (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Completed\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/not-a-valid-id",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "not-a-valid-id"]
+            },
+            "description": "Should return 400 for invalid ID format."
+          }
+        },
+        {
+          "name": "DELETE /api/tasks/:id - Not found (404)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tasks/aaaaaaaaaaaaaaaaaaaaaaaa",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tasks", "aaaaaaaaaaaaaaaaaaaaaaaa"]
+            },
+            "description": "Should return 404 because task does not exist."
+          }
+        }
+      ]
+    }
+  ]
+}

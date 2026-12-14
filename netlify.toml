@@ -1,0 +1,23 @@
+[build]
+  publish = "public"
+  functions = "netlify/functions"
+  command = "npm install"
+
+# Homepage: serve the existing TaskFlow dashboard directly (static).
+[[redirects]]
+  from = "/dashboard"
+  to = "/index.html"
+  status = 200
+
+# API routes go through the Express serverless function.
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api"
+  status = 200
+
+# Preserve root JSON API status locally, but on Netlify "/" serves the dashboard.
+# (Netlify static publish handles "/" -> /index.html, so no rewrite needed.)
+
+[build.environment]
+  NODE_VERSION = "20"
+  NODE_ENV = "production"
