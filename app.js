@@ -27,17 +27,6 @@ const createApp = () => {
     app.use(morgan('dev'));
   }
 
-  // Ensure MongoDB is connected for every API request in serverless env.
-  // On local server this is already connected at startup; helper reuses it.
-  app.use(async (req, res, next) => {
-    try {
-      await connectDB();
-      next();
-    } catch (error) {
-      next(error);
-    }
-  });
-
   // Static assets (CSS/JS). index:false keeps "/" as JSON API status locally.
   app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
@@ -57,6 +46,7 @@ const createApp = () => {
     });
   });
 
+  // Health endpoint should always respond, even when DB is down.
   app.get('/api/health', (req, res) => {
     const mongoose = require('mongoose');
     const states = ['disconnected', 'connected', 'connecting', 'disconnecting'];
@@ -67,6 +57,19 @@ const createApp = () => {
       database: states[mongoose.connection.readyState] || 'unknown',
       timestamp: new Date().toISOString(),
     });
+  });
+
+  // Ensure MongoDB is connected for database-backed API requests.
+  // Mounted only under /api so dashboard/static routes still work when DB is unavailable.
+  app.use('/api', async (req, res, next) => {
+    // Health was already handled above.
+    if (req.path === '/health') return next();
+    try {
+      await connectDB();
+      next();
+    } catch (error) {
+      next(error);
+    }
   });
 
   app.use('/api/tasks', taskRoutes);
