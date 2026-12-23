@@ -10,6 +10,9 @@ class AppError extends Error {
   }
 }
 
+const sanitizeErrorMessage = (value) =>
+  String(value || '').replace(/(mongodb(?:\+srv)?:\/\/)[^@\s]+@/gi, '$1***:***@');
+
 /**
  * Wrap async route handlers so rejected promises are forwarded to next().
  */
@@ -63,18 +66,33 @@ const errorHandler = (err, req, res, next) => {
     details = err.keyValue;
   }
 
+  const errorText = `${err.message || ''} ${err.reason?.message || ''}`;
+  const isAuthenticationError =
+    (err.name === 'MongoServerError' && err.code === 8000) ||
+    /bad auth|authentication failed|auth error/i.test(errorText);
+
+  if (isAuthenticationError) {
+    statusCode = 503;
+    message = 'Database authentication failed. Verify the MongoDB username/password in MONGODB_URI.';
+    details = {
+      reason: sanitizeErrorMessage(err.reason?.message || err.message),
+      hint: 'In MongoDB Atlas, verify the database user and reset the password if needed. URL-encode special characters in the password.',
+    };
+  }
+
   // MongoDB connection/config errors (common on Render/Atlas misconfiguration)
   if (
-    err.name === 'MongooseServerSelectionError' ||
-    err.name === 'MongoNetworkError' ||
-    err.name === 'MongoNetworkTimeoutError' ||
-    /Could not connect to any servers in your MongoDB Atlas cluster/i.test(err.message || '')
+    !isAuthenticationError &&
+    (err.name === 'MongooseServerSelectionError' ||
+      err.name === 'MongoNetworkError' ||
+      err.name === 'MongoNetworkTimeoutError' ||
+      /Could not connect to any servers in your MongoDB Atlas cluster/i.test(errorText))
   ) {
     statusCode = 503;
     message =
       'Database connection failed. Check your MongoDB Atlas connection string and Network Access IP allowlist.';
     details = {
-      reason: err.reason?.message || err.message,
+      reason: sanitizeErrorMessage(err.reason?.message || err.message),
       hint:
         'On Render, set MONGODB_URI in Environment settings. In MongoDB Atlas, verify DB user/password and allow access from Render IPs (Network Access -> add 0.0.0.0/0 for testing, then tighten if you use static outbound IPs).',
     };
@@ -83,13 +101,7 @@ const errorHandler = (err, req, res, next) => {
   if (err.name === 'MongoParseError') {
     statusCode = 500;
     message = 'MongoDB connection string is invalid. Verify the MONGODB_URI format in your environment variables.';
-    details = { reason: err.message };
-  }
-
-  if (err.name === 'MongoServerError' && (err.code === 8000 || /bad auth|Authentication failed/i.test(err.message))) {
-    statusCode = 503;
-    message = 'Database authentication failed. Verify the MongoDB username/password in your connection string.';
-    details = { reason: err.message };
+    details = { reason: sanitizeErrorMessage(err.message) };
   }
 
   // If DB is disconnected and a query comes through, return a clear 503 instead of a generic 500
@@ -107,12 +119,16 @@ const errorHandler = (err, req, res, next) => {
 
   // Include stack trace only in development for easier debugging
   if (process.env.NODE_ENV === 'development' && err.stack) {
-    response.stack = err.stack;
+    response.stack = sanitizeErrorMessage(err.stack);
   }
 
   // Log server-side errors (5xx) for visibility
   if (statusCode >= 500) {
-    console.error('[ERROR]', err);
+    console.error('[ERROR]', {
+      name: err.name,
+      code: err.code,
+      message: sanitizeErrorMessage(err.message),
+    });
   }
 
   res.status(statusCode).json(response);

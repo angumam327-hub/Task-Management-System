@@ -17,6 +17,6 @@ router.get('/stats', getTaskStats);
 router.route('/').get(getTasks).post(createTask);
 
 // Single-task routes
-router.route('/:id').get(getTaskById).patch(updateTask).delete(deleteTask);
+router.route('/:id').get(getTaskById).put(updateTask).patch(updateTask).delete(deleteTask);
 
 module.exports = router;

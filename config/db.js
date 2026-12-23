@@ -1,29 +1,56 @@
 const mongoose = require('mongoose');
 
 /**
- * Resolve the MongoDB connection string from supported environment variable names.
- * Supports common naming conventions used by local dev, Render, and other hosts.
+ * Resolve and validate the MongoDB connection string.
+ * The application intentionally uses only MONGODB_URI so local and hosted
+ * environments have one unambiguous configuration contract.
  */
 const getMongoUri = () => {
-  const candidates = [
-    'MONGODB_URI', // project default
-    'MONGO_URI', // common alternative
-    'MONGODB_URL', // common alternative
-    'DATABASE_URL', // sometimes used for MongoDB
-  ];
-
-  for (const name of candidates) {
-    const raw = process.env[name];
-    if (typeof raw === 'string') {
-      // Trim whitespace and accidental wrapping quotes from dashboard copy/paste.
-      const value = raw.trim().replace(/^['"]|['"]$/g, '');
-      if (value) {
-        return { uri: value, source: name };
-      }
-    }
+  const raw = process.env.MONGODB_URI;
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    const err = new Error('MONGODB_URI is not configured.');
+    err.statusCode = 503;
+    err.details = {
+      requiredEnvironmentVariable: 'MONGODB_URI',
+      hint: 'Set MONGODB_URI in Render Environment settings or your local .env file.',
+    };
+    throw err;
   }
 
-  return { uri: '', source: null };
+  // Remove accidental wrapping quotes from dashboard copy/paste.
+  const uri = raw.trim().replace(/^['"]|['"]$/g, '');
+  if (!/^mongodb(?:\+srv)?:\/\//i.test(uri)) {
+    const err = new Error('MONGODB_URI must start with mongodb:// or mongodb+srv://.');
+    err.statusCode = 500;
+    err.details = { requiredEnvironmentVariable: 'MONGODB_URI' };
+    throw err;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(uri);
+  } catch (error) {
+    const err = new Error('MONGODB_URI is not a valid MongoDB connection string.');
+    err.statusCode = 500;
+    err.details = { requiredEnvironmentVariable: 'MONGODB_URI' };
+    throw err;
+  }
+
+  if (!parsed.hostname || parsed.pathname === '/' || parsed.pathname === '') {
+    const err = new Error('MONGODB_URI must include a valid Atlas hostname and database name.');
+    err.statusCode = 500;
+    err.details = { requiredEnvironmentVariable: 'MONGODB_URI' };
+    throw err;
+  }
+
+  if (/^mongodb\+srv:/i.test(uri) && (!parsed.username || !parsed.password)) {
+    const err = new Error('MONGODB_URI must include the Atlas database username and password.');
+    err.statusCode = 500;
+    err.details = { requiredEnvironmentVariable: 'MONGODB_URI' };
+    throw err;
+  }
+
+  return uri;
 };
 
 /**
@@ -33,18 +60,7 @@ const getMongoUri = () => {
  * promise on globalThis to avoid opening a new connection on every request.
  */
 const connectDB = async () => {
-  const { uri, source } = getMongoUri();
-
-  if (!uri) {
-    const err = new Error(
-      'MongoDB connection string is not configured. Set MONGODB_URI (or MONGO_URI) in your environment variables.'
-    );
-    err.statusCode = 503;
-    err.details = {
-      envVarsChecked: ['MONGODB_URI', 'MONGO_URI', 'MONGODB_URL', 'DATABASE_URL'],
-    };
-    throw err;
-  }
+  const uri = getMongoUri();
 
   // Reuse an existing live connection
   if (mongoose.connection.readyState === 1) {
@@ -53,7 +69,7 @@ const connectDB = async () => {
 
   // Reuse an in-flight connection attempt
   if (!globalThis.mongoConnectPromise) {
-    console.log(`Opening MongoDB connection (using ${source})...`);
+    console.log('Opening MongoDB connection using MONGODB_URI...');
     globalThis.mongoConnectPromise = mongoose
       .connect(uri, {
         // Fail fast when Atlas/network is unreachable so requests don't hang too long
@@ -79,7 +95,11 @@ const connectDB = async () => {
   } catch (error) {
     // If the cached promise somehow resolved to a bad state, allow retry next time.
     globalThis.mongoConnectPromise = null;
-    console.error(`MongoDB connection error: ${error.message}`);
+    const safeMessage = String(error.message || 'Unknown MongoDB error').replace(
+      /(mongodb(?:\+srv)?:\/\/)[^@\s]+@/gi,
+      '$1***:***@'
+    );
+    console.error(`MongoDB connection error: ${safeMessage}`);
     throw error;
   }
 };

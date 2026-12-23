@@ -19,7 +19,18 @@ const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 const createApp = () => {
   const app = express();
 
-  app.use(cors());
+  const configuredOrigins = (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  app.use(
+    cors({
+      origin: configuredOrigins.length > 0 ? configuredOrigins : true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Accept'],
+    })
+  );
   app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
 

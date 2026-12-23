@@ -10,7 +10,10 @@
   // -----------------------------
   // Configuration & State
   // -----------------------------
-  const API_BASE = '/api/tasks';
+  const API_BASE =
+    window.location.origin && window.location.origin !== 'null'
+      ? `${window.location.origin}/api/tasks`
+      : '/api/tasks';
 
   const state = {
     tasks: [],

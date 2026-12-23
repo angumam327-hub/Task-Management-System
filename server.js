@@ -1,9 +1,10 @@
 const dotenv = require('dotenv');
-const connectDB = require('./config/db');
-const createApp = require('./app');
 
 // Load environment variables from .env for local `npm start` / `npm run dev`
 dotenv.config();
+
+const connectDB = require('./config/db');
+const createApp = require('./app');
 
 const app = createApp();
 const PORT = process.env.PORT || 5000;
@@ -13,8 +14,10 @@ const startServer = async () => {
   // Database connection is attempted separately; API routes will return a clear DB error until connected.
   const server = app.listen(PORT, () => {
     console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
-    console.log(`API status:  http://localhost:${PORT}/`);
-    console.log(`Dashboard:   http://localhost:${PORT}/dashboard`);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`API status:  http://localhost:${PORT}/`);
+      console.log(`Dashboard:   http://localhost:${PORT}/dashboard`);
+    }
   });
 
   server.on('error', (err) => {
@@ -44,10 +47,14 @@ const startServer = async () => {
   try {
     await connectDB();
   } catch (error) {
-    console.error('MongoDB initial connection failed:', error.message);
+    const safeMessage = String(error.message || 'Unknown MongoDB error').replace(
+      /(mongodb(?:\+srv)?:\/\/)[^@\s]+@/gi,
+      '$1***:***@'
+    );
+    console.error('MongoDB initial connection failed:', safeMessage);
     console.error('The server is running, but database-backed API routes will fail until MongoDB connects.');
     console.error(
-      'For Atlas/Render: verify MONGODB_URI (or MONGO_URI), DB username/password, and Atlas Network Access allows your Render service IPs (0.0.0.0/0 for quick testing).'
+      'For Atlas/Render: verify MONGODB_URI, DB username/password, and Atlas Network Access allows your Render service IPs (0.0.0.0/0 for quick testing).'
     );
   }
 };

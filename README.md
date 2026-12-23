@@ -32,8 +32,9 @@ This project is ready to run as a Node/Express service (e.g. Render Web Service)
   - `MONGODB_URI` = your MongoDB Atlas connection string (recommended)
   - `NODE_ENV` = `production` (optional)
   - `PORT` is provided by Render automatically (the app already uses `process.env.PORT`)
+  - `CORS_ORIGIN` = optional comma-separated frontend origins (for example, `https://your-frontend.example.com`)
 
-The server also accepts `MONGO_URI` / `MONGODB_URL` / `DATABASE_URL` as fallback env var names, but `MONGODB_URI` is preferred.
+The server requires `MONGODB_URI`. Do not configure `MONGO_URI`, `MONGODB_URL`, or `DATABASE_URL` as substitutes.
 
 ### Render + MongoDB Atlas checklist (fixes "Could not connect to any servers...")
 1. In Atlas, create a DB user and copy the correct password.
