@@ -4,7 +4,7 @@ const dotenv = require('dotenv');
 const cors = require('cors');
 const morgan = require('morgan');
 
-// Load .env when running locally; Netlify injects env vars in production.
+// Load .env when running locally; hosting platforms inject env vars in production.
 dotenv.config();
 
 const connectDB = require('./config/db');

@@ -1,4 +1,4 @@
-# Task Management System — SheBuilds Milestone Project 3
+﻿# Task Management System - SheBuilds Milestone Project 3
 
 A full-stack task management application built with Node.js, Express.js, MongoDB/Mongoose and a sky-blue TaskFlow dashboard.
 
@@ -23,13 +23,35 @@ npm start
 - Dashboard: http://localhost:5000/dashboard
 - Health: http://localhost:5000/api/health
 
-## Netlify deployment
+## Deployment (Render / Node server)
+This project is ready to run as a Node/Express service (e.g. Render Web Service).
+
+- **Build command:** `npm install`
+- **Start command:** `npm start`
+- **Environment variables (Render Dashboard -> Environment):**
+  - `MONGODB_URI` = your MongoDB Atlas connection string (recommended)
+  - `NODE_ENV` = `production` (optional)
+  - `PORT` is provided by Render automatically (the app already uses `process.env.PORT`)
+
+The server also accepts `MONGO_URI` / `MONGODB_URL` / `DATABASE_URL` as fallback env var names, but `MONGODB_URI` is preferred.
+
+### Render + MongoDB Atlas checklist (fixes "Could not connect to any servers...")
+1. In Atlas, create a DB user and copy the correct password.
+2. In Atlas **Network Access**, allow Render to connect:
+   - Quick test: add `0.0.0.0/0` (allow from anywhere)
+   - Better: use Render static outbound IPs / private networking rules for your setup
+3. In Render **Environment**, set `MONGODB_URI` to a valid Atlas URI including the DB name, e.g.
+   `mongodb+srv://<user>:<url-encoded-password>@<cluster>.mongodb.net/task_management_db?retryWrites=true&w=majority&appName=Cluster0`
+4. If the password contains special characters (`@`, `:`, `/`, `#`, etc.), URL-encode it.
+5. Redeploy after changing env vars.
+
+## Netlify deployment (serverless option already included)
 `netlify.toml` sets:
 - publish: `public`
 - functions: `netlify/functions`
-- `/api/*` → `/.netlify/functions/api`
+- `/api/*` -> `/.netlify/functions/api`
 
-Set `MONGODB_URI` in **Netlify Site settings → Environment variables** (do not commit `.env`).
+Set `MONGODB_URI` in **Netlify Site settings -> Environment variables** (do not commit `.env`).
 Netlify homepage serves the existing dashboard (`public/index.html`). API endpoints are served by the Express app wrapped with `serverless-http`; MongoDB connection is reused across invocations via a cached global promise.
 
 ## API endpoints

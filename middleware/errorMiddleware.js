@@ -29,7 +29,7 @@ const notFound = (req, res, next) => {
  * Produces consistent JSON error responses.
  */
 const errorHandler = (err, req, res, next) => {
-  let statusCode = err.statusCode || 500;
+  let statusCode = err.statusCode || (err.status && Number(err.status)) || 500;
   let message = err.message || 'Internal Server Error';
   let details = err.details || null;
 
@@ -61,6 +61,41 @@ const errorHandler = (err, req, res, next) => {
     statusCode = 400;
     message = 'Duplicate value for a unique field';
     details = err.keyValue;
+  }
+
+  // MongoDB connection/config errors (common on Render/Atlas misconfiguration)
+  if (
+    err.name === 'MongooseServerSelectionError' ||
+    err.name === 'MongoNetworkError' ||
+    err.name === 'MongoNetworkTimeoutError' ||
+    /Could not connect to any servers in your MongoDB Atlas cluster/i.test(err.message || '')
+  ) {
+    statusCode = 503;
+    message =
+      'Database connection failed. Check your MongoDB Atlas connection string and Network Access IP allowlist.';
+    details = {
+      reason: err.reason?.message || err.message,
+      hint:
+        'On Render, set MONGODB_URI in Environment settings. In MongoDB Atlas, verify DB user/password and allow access from Render IPs (Network Access -> add 0.0.0.0/0 for testing, then tighten if you use static outbound IPs).',
+    };
+  }
+
+  if (err.name === 'MongoParseError') {
+    statusCode = 500;
+    message = 'MongoDB connection string is invalid. Verify the MONGODB_URI format in your environment variables.';
+    details = { reason: err.message };
+  }
+
+  if (err.name === 'MongoServerError' && (err.code === 8000 || /bad auth|Authentication failed/i.test(err.message))) {
+    statusCode = 503;
+    message = 'Database authentication failed. Verify the MongoDB username/password in your connection string.';
+    details = { reason: err.message };
+  }
+
+  // If DB is disconnected and a query comes through, return a clear 503 instead of a generic 500
+  if (err.name === 'MongooseError' && /buffering timed out|before initial connection/i.test(err.message)) {
+    statusCode = 503;
+    message = 'Database is not connected yet. Please try again after the database connection is established.';
   }
 
   const response = {

@@ -46,7 +46,9 @@ const startServer = async () => {
   } catch (error) {
     console.error('MongoDB initial connection failed:', error.message);
     console.error('The server is running, but database-backed API routes will fail until MongoDB connects.');
-    console.error('For Atlas: verify DB username/password in MONGODB_URI and allow your IP in Atlas Network Access.');
+    console.error(
+      'For Atlas/Render: verify MONGODB_URI (or MONGO_URI), DB username/password, and Atlas Network Access allows your Render service IPs (0.0.0.0/0 for quick testing).'
+    );
   }
 };
 
